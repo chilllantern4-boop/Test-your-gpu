@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Render</title>
+<style>
+html,body{
+  margin:0;
+  overflow:hidden;
+  background:black;
+}
+canvas{
+  width:100vw;
+  height:100vh;
+}
+
+/* FPS overlay — HIGH VISIBILITY */
+#fps{
+  position:fixed;
+  top:12px;
+  left:12px;
+  padding:8px 12px;
+  background:rgba(0,0,0,0.75);
+  color:#00ff00;
+  font-family:monospace;
+  font-size:18px;
+  font-weight:bold;
+  border-radius:6px;
+  z-index:9999;
+  pointer-events:none;
+}
+</style>
+</head>
+<body>
+
+<div id="fps">FPS: --</div>
+<canvas id="c"></canvas>
+
+<script>
+const canvas = document.getElementById("c");
+const gl = canvas.getContext("webgl", {
+  antialias:false,
+  preserveDrawingBuffer:true
+});
+
+function resize(){
+  const dpr = devicePixelRatio || 1;
+  canvas.width = innerWidth * dpr;
+  canvas.height = innerHeight * dpr;
+  gl.viewport(0,0,canvas.width,canvas.height);
+}
+resize();
+addEventListener("resize", resize);
+
+const vs = `
+attribute vec2 p;
+void main(){
+  gl_Position = vec4(p,0.0,1.0);
+}
+`;
+
+const fs = `
+precision highp float;
+uniform float t;
+void main(){
+  vec2 uv = gl_FragCoord.xy / vec2(${innerWidth}.0, ${innerHeight}.0);
+  float v = 0.0;
+  for(float i=0.0;i<120.0;i++){
+    v += sin(uv.x*50.0+i+t)
+       * cos(uv.y*50.0+i)
+       * tan(uv.x+uv.y+i*0.01);
+  }
+  gl_FragColor = vec4(vec3(v),1.0);
+}
+`;
+
+function sh(type,src){
+  const s = gl.createShader(type);
+  gl.shaderSource(s,src);
+  gl.compileShader(s);
+  return s;
+}
+
+const prog = gl.createProgram();
+gl.attachShader(prog, sh(gl.VERTEX_SHADER,vs));
+gl.attachShader(prog, sh(gl.FRAGMENT_SHADER,fs));
+gl.linkProgram(prog);
+gl.useProgram(prog);
+
+const buf = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+  -1,-1,  1,-1,
+  -1, 1,  1, 1
+]), gl.STATIC_DRAW);
+
+const loc = gl.getAttribLocation(prog,"p");
+gl.enableVertexAttribArray(loc);
+gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+
+const tLoc = gl.getUniformLocation(prog,"t");
+
+/* FPS logic */
+let frames = 0;
+let last = performance.now();
+
+function loop(time){
+  frames++;
+  if (time - last >= 1000) {
+    document.getElementById("fps").textContent = "FPS: " + frames;
+    frames = 0;
+    last = time;
+  }
+
+  gl.uniform1f(tLoc, time * 0.001);
+  gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+  requestAnimationFrame(loop);
+}
+
+loop(0);
+</script>
+
+</body>
+</html>
